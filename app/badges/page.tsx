@@ -22,7 +22,7 @@ export default function BadgesPage() {
           <BadgesContent />
         </Suspense>
       </main>
-      <BottomNav active="home" />
+      <BottomNav />
     </>
   );
 }

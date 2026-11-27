@@ -19,14 +19,14 @@ export function HomeSkeleton() {
         <Bone className="h-4 w-24" />
         <Bone className="h-8 w-48" />
       </div>
-      <Bone className="h-[108px] rounded-3xl" />
-      <Bone className="h-[104px]" />
+      {/* Bugün kartı (özet + hafta), zincirler, sonra lig/rozet */}
+      <Bone className="h-[176px] rounded-3xl" />
+      <Bone className="h-6 w-36" />
+      <Bone className="h-[440px] rounded-3xl" />
       <div className="grid grid-cols-2 gap-3">
         <Bone className="h-[132px]" />
         <Bone className="h-[132px]" />
       </div>
-      <Bone className="h-6 w-36" />
-      <Bone className="h-[440px] rounded-3xl" />
     </div>
   );
 }

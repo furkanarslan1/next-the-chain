@@ -19,7 +19,7 @@ import { rankFor } from "@/lib/ranks";
 import { TourHost } from "@/components/tour/tour-host";
 import { TimezoneSync } from "@/components/timezone-sync";
 import { TodaySummary } from "@/components/today-summary";
-import { WeekStrip, type DayState } from "@/components/week-strip";
+import type { DayState } from "@/components/week-strip";
 import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { closesIn } from "@/lib/leagues";
@@ -165,42 +165,10 @@ async function Dashboard() {
         </Link>
       </header>
 
-      <TodaySummary done={doneCount} total={chains.length} />
-      {chains.length > 0 && <WeekStrip days={weekDays} />}
+      <TodaySummary done={doneCount} total={chains.length} week={weekDays} />
       <InstallHost
         eligible={profile.tour_stage === 2 && profile.total_completed >= 1}
         alreadyRecorded={profile.pwa_installed_at !== null}
-      />
-
-      <div className="grid grid-cols-2 gap-3">
-        {myLeague && (
-          <LeagueCard
-            tier={myLeague.lg_tier}
-            place={myLeague.lg_place}
-            size={myLeague.lg_size}
-            score={myLeague.lg_score}
-            remaining={closesIn(myLeague.lg_week_start)}
-          />
-        )}
-        <BadgesTile earned={(badges ?? []).length} total={BADGES.length} wide={!myLeague} />
-      </div>
-
-      <FriendsPanel
-        today={friendsToday ?? []}
-        ranking={ranking ?? []}
-        meId={profile.id}
-        shareToday={profile.share_today}
-        friendCount={Math.max((ranking ?? []).length - 1, 0)}
-      />
-
-      <GroupsToday groups={groupsToday ?? []} />
-
-      <NewBadgeDialog keys={newBadgeKeys} />
-      {rankUp && <RankUpDialog rank={rank.current.index} />}
-      <TourHost
-        stage={profile.tour_stage}
-        hasChains={chains.length > 0}
-        blocked={newBadgeKeys.length > 0 || rankUp}
       />
 
       <section className="space-y-3">
@@ -271,6 +239,37 @@ async function Dashboard() {
           </p>
         )}
       </section>
+
+      <div className="grid grid-cols-2 gap-3">
+        {myLeague && (
+          <LeagueCard
+            tier={myLeague.lg_tier}
+            place={myLeague.lg_place}
+            size={myLeague.lg_size}
+            score={myLeague.lg_score}
+            remaining={closesIn(myLeague.lg_week_start)}
+          />
+        )}
+        <BadgesTile earned={(badges ?? []).length} total={BADGES.length} wide={!myLeague} />
+      </div>
+
+      <FriendsPanel
+        today={friendsToday ?? []}
+        ranking={ranking ?? []}
+        meId={profile.id}
+        shareToday={profile.share_today}
+        friendCount={Math.max((ranking ?? []).length - 1, 0)}
+      />
+
+      <GroupsToday groups={groupsToday ?? []} />
+
+      <NewBadgeDialog keys={newBadgeKeys} />
+      {rankUp && <RankUpDialog rank={rank.current.index} />}
+      <TourHost
+        stage={profile.tour_stage}
+        hasChains={chains.length > 0}
+        blocked={newBadgeKeys.length > 0 || rankUp}
+      />
     </>
   );
 }

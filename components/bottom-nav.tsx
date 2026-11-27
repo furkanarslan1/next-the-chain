@@ -8,7 +8,8 @@ const ITEMS = [
   { key: "settings", href: "/settings", label: "Ayarlar", Icon: LuSettings },
 ] as const;
 
-export function BottomNav({ active }: { active: "home" | "groups" | "friends" | "settings" }) {
+// active verilmezse hiçbir sekme seçili görünmez (profil, rozetler, lig gibi sekme dışı sayfalar).
+export function BottomNav({ active }: { active?: "home" | "groups" | "friends" | "settings" }) {
   return (
     <nav
       aria-label="Ana gezinme"

@@ -10,6 +10,7 @@ import { RankMini } from "@/components/profile/rank-avatar";
 import { requireProfile } from "@/lib/auth";
 import { rankFor } from "@/lib/ranks";
 import { OUTCOME_LABEL, closesIn, tierInfo } from "@/lib/leagues";
+import { weekRangeLabel } from "@/lib/profile-stats";
 import { createClient } from "@/lib/supabase/server";
 
 export default function LeaguePage() {
@@ -29,7 +30,7 @@ export default function LeaguePage() {
           <LeagueContent />
         </Suspense>
       </main>
-      <BottomNav active="home" />
+      <BottomNav />
     </>
   );
 }
@@ -219,7 +220,7 @@ async function LeagueContent() {
                     {tierInfo(h.tier).name} Lig · {h.place}. sıra
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {h.week_start} haftası{h.score !== null ? ` · %${h.score}` : ""}
+                    {weekRangeLabel(h.week_start)}{h.score !== null ? ` · %${h.score}` : ""}
                   </span>
                 </span>
                 <span

@@ -130,8 +130,8 @@ async function GroupContent({ params }: { params: Promise<{ id: string }> }) {
 
       {failed.length > 0 && (
         <section className="space-y-3">
-          <h2 className="font-medium">Başaramayanlar</h2>
-          <ul className="divide-y rounded-xl border border-red-500/30">
+          <h2 className="font-medium">Yeniden başlayacaklar</h2>
+          <ul className="divide-y rounded-xl border border-amber-500/30">
             {failed.map((row) => (
               <li
                 key={row.member_id}
@@ -145,7 +145,7 @@ async function GroupContent({ params }: { params: Promise<{ id: string }> }) {
                     </span>
                   )}
                 </span>
-                <span className="text-xs text-red-400">
+                <span className="text-xs text-amber-300/90">
                   Zinciri kırıldı · En uzun {row.best_chain_length}
                 </span>
               </li>

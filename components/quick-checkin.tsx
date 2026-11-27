@@ -23,14 +23,22 @@ export function QuickCheckin({ chains }: { chains: QuickChain[] }) {
   const [error, setError] = useState<string>();
   const [, startTransition] = useTransition();
 
+  // İyimser: dokununca hemen "tamam" görünür; sunucu hata verirse geri alınır.
   function complete(id: string) {
     setError(undefined);
     setBusyId(id);
+    navigator.vibrate?.(25);
+    setDoneIds((prev) => new Set(prev).add(id));
     startTransition(async () => {
       const result = await checkIn(id);
       setBusyId(undefined);
-      if (!result.ok) return setError(result.error);
-      setDoneIds((prev) => new Set(prev).add(id));
+      if (result.ok) return;
+      setError(result.error);
+      setDoneIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     });
   }
 
@@ -54,7 +62,6 @@ export function QuickCheckin({ chains }: { chains: QuickChain[] }) {
                 style={{
                   borderColor: `${chain.color}66`,
                   backgroundColor: done ? `${chain.color}14` : `${chain.color}26`,
-                  opacity: busyId === chain.id ? 0.7 : 1,
                 }}
               >
                 <span className="min-w-0">

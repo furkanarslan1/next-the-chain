@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { deleteChain, restoreChain } from "@/app/chains/actions";
 
 type Props = {
@@ -21,6 +22,7 @@ export function ArchivedChainRow({
 }: Props) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
+  const [confirming, setConfirming] = useState(false);
 
   function restore() {
     setError(undefined);
@@ -31,7 +33,6 @@ export function ArchivedChainRow({
   }
 
   function remove() {
-    if (!window.confirm(`"${title}" kalıcı olarak silinecek. Emin misin?`)) return;
     setError(undefined);
     startTransition(async () => {
       const result = await deleteChain(id);
@@ -41,6 +42,15 @@ export function ArchivedChainRow({
 
   return (
     <li className="space-y-2 p-3">
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Zinciri sil"
+        description={`"${title}" geçmişiyle birlikte kalıcı olarak silinecek. Bu işlem geri alınamaz.`}
+        confirmLabel="Sil"
+        destructive
+        onConfirm={remove}
+      />
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate font-medium" style={{ color }}>
@@ -54,7 +64,7 @@ export function ArchivedChainRow({
           <Button size="sm" variant="outline" disabled={pending} onClick={restore}>
             Geri al
           </Button>
-          <Button size="sm" variant="ghost" disabled={pending} onClick={remove}>
+          <Button size="sm" variant="ghost" disabled={pending} onClick={() => setConfirming(true)}>
             Sil
           </Button>
         </div>

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import {
   acceptFriendRequest,
   removeFriendship,
@@ -16,6 +17,7 @@ type Props = {
 export function FriendActions({ friendshipId, kind }: Props) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
+  const [confirming, setConfirming] = useState(false);
 
   function run(action: () => Promise<FriendResult>) {
     setError(undefined);
@@ -25,13 +27,18 @@ export function FriendActions({ friendshipId, kind }: Props) {
     });
   }
 
-  function removeFriend() {
-    if (!window.confirm("Arkadaşlıktan çıkarmak istediğine emin misin?")) return;
-    run(() => removeFriendship(friendshipId));
-  }
 
   return (
     <div className="flex flex-col items-end gap-1">
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Arkadaşlıktan çıkar"
+        description="Birbirinizin sıralamasını ve bugünkü durumunu artık göremeyeceksiniz. İstersen sonra yeniden istek gönderebilirsin."
+        confirmLabel="Çıkar"
+        destructive
+        onConfirm={() => run(() => removeFriendship(friendshipId))}
+      />
       <div className="flex gap-2">
         {kind === "incoming" && (
           <>
@@ -67,7 +74,7 @@ export function FriendActions({ friendshipId, kind }: Props) {
             size="sm"
             variant="ghost"
             disabled={pending}
-            onClick={removeFriend}
+            onClick={() => setConfirming(true)}
           >
             Kaldır
           </Button>

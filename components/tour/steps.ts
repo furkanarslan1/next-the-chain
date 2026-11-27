@@ -34,7 +34,7 @@ export function introSteps(hasChains: boolean): TourStep[] {
       id: "summary",
       targets: [sel("summary")],
       title: "Bugünün durumu",
-      body: "Burada bugün kaç zincirini tamamladığını görürsün. Hepsi bitince halka yeşile döner.",
+      body: "Burada bugün kaç zincirini tamamladığını görürsün. Hepsi bitince halka yeşile döner. Altında bu haftanın günleri var.",
       mood: "happy",
     },
     {

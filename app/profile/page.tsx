@@ -26,7 +26,7 @@ export default function ProfilePage() {
           <ProfileContent />
         </Suspense>
       </main>
-      <BottomNav active="home" />
+      <BottomNav />
     </>
   );
 }

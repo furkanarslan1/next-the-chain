@@ -186,7 +186,7 @@ zinciri sıfırlanır; grup sıralaması üyelerin kendi zincir uzunluklarının
 - **Sonradan davet:** sadece grup sahibi. Bekleyen davetler listelenir, sahibi iptal edebilir.
 - **Sıralama sayfası:** zincir uzunluğuna göre, her satırda durum:
   - `done`: bugün tamamladı, `pending`: bugün bekliyor (henüz başlamamış olanlar dahil),
-  - `broken`: zinciri kırıldı (`current_length = 0` ve `break_count > 0`), **"Başaramayanlar"**
+  - `broken`: zinciri kırıldı (`current_length = 0` ve `break_count > 0`), **"Yeniden başlayacaklar"**
     bölümünde ayrıca listelenir.
   - Sayfa açılırken tüm üyelerin zincirleri o an güncellenir (kırılan biri eski sayısıyla görünmesin).
 - **Ayrılma:** üye ayrılırsa zinciri **normal zincir** olarak kalır.
@@ -451,11 +451,17 @@ Komutlar: `pnpm typecheck` · `pnpm lint` · `pnpm test` (birim) · `pnpm test:d
   seyrek yanıp sönen 2 yıldız katmanı. Sadece CSS, sadece `transform`/`opacity` animasyonu, JS yok; hareket
   azaltma ayarında durur. Hale renkleri `--halo-1..3` değişkenleriyle gelir; ana sayfa bunları kullanıcının zincir
   renklerine boyar (`components/sky-tint.tsx`).
-- **Ana sayfa:** selamlama, "Bugün x/y tamam" halka özeti, lig ve rozet kutucukları, zincir kartları.
-  **Haftalık şerit:** Pzt-Paz yedi daire; o gün var olan tüm zincirler tamamsa dolu, bir kısmı tamamsa yarım.
+- **Ana sayfa** (asıl iş önce): selamlama, **Bugün kartı** ("Bugün x/y tamam" halka özeti ve altında haftalık şerit),
+  zincir kartları, sonra lig ve rozet kutucukları, arkadaşlar ve ortak zincirler.
+  **Haftalık şerit:** Pzt-Paz yedi daire; o gün var olan tüm (aktif) zincirler tamamsa dolu, bir kısmı tamamsa yarım.
   **Arkadaşların kartı:** bugünkü durum avatarları + bu haftaki sıralamanın ilk 3'ü ve senin yerin.
   **Zincir kartı:** zincirin renginde ışıma, Seri / En uzun / Toplam istatistikleri, büyük tamamla düğmesi, belirgin
-  Paylaş düğmesi, arşiv/sil/nüks için "⋯" menüsü.
+  Paylaş düğmesi, arşiv/sil/nüks için "⋯" menüsü. **Tamamlama iyimserdir** (`useOptimistic`): halka sunucu cevabını beklemeden
+  eklenir, destekleyen telefonlarda kısa titreşim olur; hata olursa geri alınır.
+- **Onaylar ve bildirimler:** `window.confirm` kullanılmaz; silme, nüks, gruptan ayrılma ve arkadaşlıktan çıkarma
+  `components/confirm-dialog.tsx` ile sorulur. Kısa bildirimler (`lib/toast-store.ts`, kök düzende `Toaster`) bileşen kaldırılsa da
+  yaşar: zincir arşivlenince "Geri al" düğmeli bildirim çıkar.
+- **Alt menü:** profil, rozetler ve lig gibi sekme dışı sayfalarda hiçbir sekme seçili görünmez.
 
 ### Önemli dizinler
 ```

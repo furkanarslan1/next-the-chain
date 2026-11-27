@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LuChevronRight, LuUserPlus } from "react-icons/lu";
-import { RankMini } from "@/components/profile/rank-avatar";
+import { RankAvatar, RankMini } from "@/components/profile/rank-avatar";
 import { rankFor } from "@/lib/ranks";
 
 export type TodayRow = { ft_user_id: string; ft_username: string; ft_state: string };
@@ -54,6 +54,9 @@ const card = {
 
 // Ana sayfa: arkadaşların bugünkü durumu ve bu haftaki sıralama.
 export function FriendsPanel({ today, ranking, meId, shareToday, friendCount }: Props) {
+  // Bugün şeridinde de sıralamadaki gibi rütbe avatarı (aktif gün sıralama verisinden gelir).
+  const activeDays = new Map(ranking.map((r) => [r.user_id, r.active_days]));
+
   if (friendCount === 0) {
     return (
       <Link
@@ -114,9 +117,13 @@ export function FriendsPanel({ today, ranking, meId, shareToday, friendCount }: 
                 <span
                   role="img"
                   aria-label={`@${f.ft_username} ${STATE_LABEL[f.ft_state] ?? ""}`}
-                  className={`rounded-full ring-2 ring-offset-2 ring-offset-transparent ${STATE_RING[f.ft_state] ?? "ring-white/20"}`}
+                  className={`flex size-11 items-center justify-center rounded-full bg-white/5 ring-2 ring-offset-2 ring-offset-transparent ${STATE_RING[f.ft_state] ?? "ring-white/20"}`}
                 >
-                  <Avatar name={f.ft_username} />
+                  {activeDays.has(f.ft_user_id) ? (
+                    <RankAvatar rank={rankFor(activeDays.get(f.ft_user_id) ?? 0).current.index} size={38} />
+                  ) : (
+                    <Avatar name={f.ft_username} />
+                  )}
                 </span>
                 <span className="w-full truncate text-center text-[11px] text-muted-foreground">
                   {f.ft_username}

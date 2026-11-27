@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import {
   LuArchive,
   LuCheck,
@@ -19,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ChainVisual } from "@/components/chain-visual";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { JokerInfo } from "@/components/joker-info";
 import { ShareDialog } from "@/components/share-dialog";
 import {
@@ -26,8 +27,10 @@ import {
   checkIn,
   deleteChain,
   reportRelapse,
+  restoreChain,
 } from "@/app/chains/actions";
 import type { Chain } from "@/lib/chains";
+import { toast } from "@/lib/toast-store";
 
 type Props = {
   chain: Chain;
@@ -51,6 +54,21 @@ export function ChainCard({
   const [pending, startTransition] = useTransition();
   const [celebrate, setCelebrate] = useState(false);
   const [error, setError] = useState<string>();
+  const [confirm, setConfirm] = useState<"relapse" | "delete" | null>(null);
+  // İyimser tamamlama: sunucu cevabını beklemeden halka eklenir; hata olursa React geri alır.
+  const [optimistic, addLink] = useOptimistic(
+    { done: doneToday, length: chain.current_length, best: chain.best_length, total: chain.total_completed, week: weekDone },
+    (state) =>
+      state.done
+        ? state
+        : {
+            done: true,
+            length: state.length + 1,
+            best: Math.max(state.best, state.length + 1),
+            total: state.total + 1,
+            week: state.week + 1,
+          },
+  );
 
   const isQuit = chain.kind === "quit";
   const color = chain.color;
@@ -58,17 +76,23 @@ export function ChainCard({
   const goal = chain.goal_per_week;
 
   function complete() {
+    if (optimistic.done) return;
     setError(undefined);
+    // Dokunuşa anında karşılık: kısa titreşim (destekleyen telefonlarda) ve kutlama.
+    navigator.vibrate?.(25);
+    setCelebrate(true);
+    setTimeout(() => setCelebrate(false), 1400);
     startTransition(async () => {
+      addLink(null);
       const result = await checkIn(chain.id);
-      if (!result.ok) return setError(result.error);
-      setCelebrate(true);
-      setTimeout(() => setCelebrate(false), 1400);
+      if (!result.ok) {
+        setCelebrate(false);
+        setError(result.error);
+      }
     });
   }
 
   function relapse() {
-    if (!window.confirm("Zincirin sıfırlanacak. Emin misin?")) return;
     startTransition(async () => {
       const result = await reportRelapse(chain.id);
       if (!result.ok) setError(result.error);
@@ -78,15 +102,21 @@ export function ChainCard({
   function archive() {
     startTransition(async () => {
       const result = await archiveChain(chain.id);
-      if (!result.ok) setError(result.error);
+      if (!result.ok) return setError(result.error);
+      // Kart ekrandan gider; geri alma bildirimi uygulama genelinde kalır.
+      toast(`"${chain.title}" arşivlendi.`, {
+        action: {
+          label: "Geri al",
+          onClick: async () => {
+            const undo = await restoreChain(chain.id);
+            if (!undo.ok) toast(undo.error, { tone: "error" });
+          },
+        },
+      });
     });
   }
 
   function remove() {
-    const message = chain.group_id
-      ? `"${chain.title}" ortak bir zincir. Silersen gruptan düşersin (grubun sahibiysen grup dağılır). Emin misin?`
-      : `"${chain.title}" kalıcı olarak silinecek. Emin misin?`;
-    if (!window.confirm(message)) return;
     startTransition(async () => {
       const result = await deleteChain(chain.id);
       if (!result.ok) setError(result.error);
@@ -130,7 +160,7 @@ export function ChainCard({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
             {isQuit && (
-              <DropdownMenuItem onClick={relapse}>
+              <DropdownMenuItem onClick={() => setConfirm("relapse")}>
                 <LuRotateCcw aria-hidden />
                 Nüks oldu
               </DropdownMenuItem>
@@ -142,7 +172,7 @@ export function ChainCard({
               </DropdownMenuItem>
             )}
             {(isQuit || !chain.group_id) && <DropdownMenuSeparator />}
-            <DropdownMenuItem variant="destructive" onClick={remove}>
+            <DropdownMenuItem variant="destructive" onClick={() => setConfirm("delete")}>
               <LuTrash2 aria-hidden />
               Zinciri sil
             </DropdownMenuItem>
@@ -150,15 +180,38 @@ export function ChainCard({
         </DropdownMenu>
       </header>
 
+      <ConfirmDialog
+        open={confirm === "relapse"}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        title="Nüks mü oldu?"
+        description="Zincirin sıfırlanacak. En uzun serin ve toplam halka sayın korunur. Yarın yeniden başlayabilirsin."
+        confirmLabel="Sıfırla"
+        destructive
+        onConfirm={relapse}
+      />
+      <ConfirmDialog
+        open={confirm === "delete"}
+        onOpenChange={(open) => !open && setConfirm(null)}
+        title="Zinciri sil"
+        description={
+          chain.group_id
+            ? `"${chain.title}" ortak bir zincir. Silersen gruptan düşersin (grubun sahibiysen grup dağılır). Bu işlem geri alınamaz.`
+            : `"${chain.title}" geçmişiyle birlikte kalıcı olarak silinecek. Durdurmak istiyorsan arşivlemeyi düşün.`
+        }
+        confirmLabel="Sil"
+        destructive
+        onConfirm={remove}
+      />
+
       <div
         className={`relative mx-auto my-3 w-full ${
-          chain.current_length > 20 ? "aspect-square max-w-64" : "aspect-[3/2] max-w-72"
+          optimistic.length > 20 ? "aspect-square max-w-64" : "aspect-[3/2] max-w-72"
         }`}
       >
         <ChainVisual
-          length={chain.current_length}
+          length={optimistic.length}
           color={color}
-          pending={!doneToday}
+          pending={!optimistic.done}
           justAdded={celebrate}
           className="size-full"
         />
@@ -172,14 +225,14 @@ export function ChainCard({
       </div>
 
       <dl className="grid grid-cols-3 divide-x divide-white/10 rounded-2xl bg-black/25 py-2.5 text-center">
-        <Stat label="Seri" value={chain.current_length} color={color} />
-        <Stat label="En uzun" value={chain.best_length} />
-        <Stat label="Toplam" value={chain.total_completed} />
+        <Stat label="Seri" value={optimistic.length} color={color} />
+        <Stat label="En uzun" value={optimistic.best} />
+        <Stat label="Toplam" value={optimistic.total} />
       </dl>
 
       {goal ? (
         <div className="mt-3 text-xs text-muted-foreground">
-          <WeekGoalStatus color={color} goal={weekGoal ?? goal} partial={(weekGoal ?? goal) < goal} done={weekDone} />
+          <WeekGoalStatus color={color} goal={weekGoal ?? goal} partial={(weekGoal ?? goal) < goal} done={optimistic.week} />
         </div>
       ) : (
         <div data-tour="joker" className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -221,7 +274,7 @@ export function ChainCard({
       )}
 
       <div className="mt-4 grid grid-cols-[1fr_auto] gap-2">
-        {doneToday ? (
+        {optimistic.done ? (
           <div
             className="flex h-12 items-center justify-center gap-2 rounded-xl border text-sm font-medium"
             style={{ borderColor: `${color}66`, color, backgroundColor: `${color}14` }}
