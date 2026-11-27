@@ -108,7 +108,8 @@ export function ShareDialog({ target, label, trigger = "icon", fileName = "the-c
         a.href = url;
         a.download = `${fileName}.png`;
         a.click();
-        URL.revokeObjectURL(url);
+        // Hemen iptal edilirse bazı tarayıcılarda (Safari, Firefox) indirme başlamaz.
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch (e) {
         setError(e instanceof Error ? e.message : "Kaydedilemedi, tekrar dene.");
       }

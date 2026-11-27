@@ -53,16 +53,20 @@ async function GroupContent({ params }: { params: Promise<{ id: string }> }) {
   if (standings.error || !group) notFound();
 
   const rows = standings.data ?? [];
-  const pending = group.is_owner
-    ? ((await supabase.rpc("group_pending_invites", { p_group_id: id })).data ?? [])
-    : [];
+  // Sadece sahip için: bekleyen davetler ve davet edilebilir arkadaşlar (paralel).
+  const [pending, friends] = group.is_owner
+    ? await Promise.all([
+        supabase
+          .rpc("group_pending_invites", { p_group_id: id })
+          .then(({ data }) => data ?? []),
+        getFriends(profile.id),
+      ])
+    : [[], []];
   const taken = new Set([
     ...rows.map((r) => r.member_id),
     ...pending.map((p) => p.member_id),
   ]);
-  const invitable = group.is_owner
-    ? (await getFriends(profile.id)).filter((f) => !taken.has(f.id))
-    : [];
+  const invitable = friends.filter((f) => !taken.has(f.id));
   const active = rows.filter((r) => r.state !== "broken");
   const failed = rows.filter((r) => r.state === "broken");
 

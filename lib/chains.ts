@@ -125,6 +125,29 @@ export function dayLabel(day: string) {
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
+// Bir zaman damgasının (ör. created_at) kullanıcının saat dilimindeki tarihi (YYYY-MM-DD).
+export function localDateOf(iso: string, timeZone: string) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(iso));
+}
+
+const dayDiff = (a: string, b: string) =>
+  Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
+
+// Haftalık hedefli zincirin BU haftaki gerçek hedefi. Seri haftanın ortasında başladıysa hedef,
+// kalan gün sayısını aşamaz (veritabanındaki settle_chain_for ile aynı kural). Seri yoksa
+// ilk halkanın bugün ekleneceği varsayılır. Günlük zincirde null.
+export function weekGoalFor(
+  chain: Pick<Chain, "goal_per_week" | "streak_started_on" | "current_length">,
+  today: string,
+) {
+  const goal = chain.goal_per_week;
+  if (goal === null) return null;
+  const weekStart = weekStartOf(today);
+  const start = chain.current_length > 0 ? chain.streak_started_on : today;
+  if (!start || start <= weekStart) return goal;
+  return Math.min(goal, 7 - dayDiff(start, weekStart));
+}
+
 // Bu hafta (Pzt-Paz) tamamlanan gün sayısı; haftalık hedefli zincirin ilerlemesi için.
 export function weekDoneCount(
   checkIns: { chain_id: string; day: string; is_joker: boolean }[],

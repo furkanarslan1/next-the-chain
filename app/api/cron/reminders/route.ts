@@ -8,6 +8,7 @@ import {
   type SendStats,
 } from "@/lib/notifications";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { chunk } from "@/lib/utils";
 
 // 10 dakikada bir çağrılır (bkz. docs/NOTIFICATIONS.md). Üç iş yapar:
 //  1) gelen kutusu: arkadaşlık/grup/lig olayları (hızlı olduğu için önce)
@@ -119,9 +120,12 @@ export async function GET(request: Request) {
     summary.more = true;
   }
 
-  if (stats.gone.length > 0) {
-    await admin.from("push_subscriptions").delete().in("endpoint", stats.gone);
-  }
+  // Uç noktalar uzun URL'lerdir; adres sınırını aşmamak için küçük parçalarla silinir.
+  await Promise.all(
+    chunk(stats.gone, 20).map((endpoints) =>
+      admin.from("push_subscriptions").delete().in("endpoint", endpoints),
+    ),
+  );
 
   return NextResponse.json({ ...summary, sent: stats.sent, removed: stats.gone.length });
 }

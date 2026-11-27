@@ -2,7 +2,8 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-// Oturumu Supabase Auth sunucusuna sorarak doğrular (cookie'ye güvenmez).
+// Oturumu Supabase Auth sunucusuna sorarak doğrular (ağ turu; iptal edilmiş oturumu da yakalar).
+// Sadece RLS'i aşan (service role) kritik işlemlerde kullan: örn. hesap silme.
 export async function getUser() {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
@@ -10,15 +11,21 @@ export async function getUser() {
   return data.user;
 }
 
-// Giriş yapmış ve kullanıcı adı seçmiş kullanıcının profilini döndürür; değilse yönlendirir.
-// Sayfa okumaları için JWT'yi yerelde doğrulayan getClaims kullanılır (ağ turu yok);
-// veri yazan işlemler yine getUser ile doğrulanır.
-export async function requireProfile() {
+// Oturumdaki kullanıcının kimliği. JWT yerelde doğrulanır (ağ turu yok).
+// Veritabanı her istekte JWT'yi yeniden doğrular ve yetkiyi RLS / auth.uid() ile zorlar;
+// bu yüzden kullanıcı token'ıyla çalışan okuma ve yazmalar için yeterlidir.
+export async function getUserId() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
+  return data?.claims?.sub ?? null;
+}
+
+// Giriş yapmış ve kullanıcı adı seçmiş kullanıcının profilini döndürür; değilse yönlendirir.
+export async function requireProfile() {
+  const userId = await getUserId();
   if (!userId) redirect("/login");
 
+  const supabase = await createClient();
   const { data: profile } = await supabase
     .from("profiles")
     .select(

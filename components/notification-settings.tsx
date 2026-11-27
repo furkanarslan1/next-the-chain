@@ -77,12 +77,17 @@ export function NotificationSettings({ hour, prefs: initialPrefs }: Props) {
       } else if (Notification.permission === "denied") {
         next = "denied";
       } else {
-        const registration = await navigator.serviceWorker.register("/sw.js", {
-          scope: "/",
-          updateViaCache: "none",
-        });
-        const sub = await registration.pushManager.getSubscription();
-        next = sub ? "on" : "off";
+        try {
+          const registration = await navigator.serviceWorker.register("/sw.js", {
+            scope: "/",
+            updateViaCache: "none",
+          });
+          const sub = await registration.pushManager.getSubscription();
+          next = sub ? "on" : "off";
+        } catch {
+          // Kayıt başarısız (gizli pencere, kapalı push servisi vb.): sonsuz "kontrol ediliyor" kalmasın.
+          next = "unsupported";
+        }
       }
       if (!cancelled) setStatus(next);
     }
@@ -95,37 +100,46 @@ export function NotificationSettings({ hour, prefs: initialPrefs }: Props) {
   function turnOn() {
     setMessage(undefined);
     startTransition(async () => {
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        setStatus(permission === "denied" ? "denied" : "off");
-        return;
+      // Hata fırlatırsa (push servisi yok, ağ hatası) sayfa hata ekranına düşmesin.
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission !== "granted") {
+          setStatus(permission === "denied" ? "denied" : "off");
+          return;
+        }
+        const registration = await navigator.serviceWorker.ready;
+        const sub = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(
+            process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
+          ),
+        });
+        const result = await savePushSubscription(sub.toJSON());
+        if (!result.ok) {
+          await sub.unsubscribe();
+          return setMessage({ ok: false, text: result.error });
+        }
+        setStatus("on");
+      } catch {
+        setMessage({ ok: false, text: "Bildirimler bu tarayıcıda açılamadı." });
       }
-      const registration = await navigator.serviceWorker.ready;
-      const sub = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(
-          process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
-        ),
-      });
-      const result = await savePushSubscription(sub.toJSON());
-      if (!result.ok) {
-        await sub.unsubscribe();
-        return setMessage({ ok: false, text: result.error });
-      }
-      setStatus("on");
     });
   }
 
   function turnOff() {
     setMessage(undefined);
     startTransition(async () => {
-      const registration = await navigator.serviceWorker.ready;
-      const sub = await registration.pushManager.getSubscription();
-      if (sub) {
-        await removePushSubscription(sub.endpoint);
-        await sub.unsubscribe();
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        const sub = await registration.pushManager.getSubscription();
+        if (sub) {
+          await removePushSubscription(sub.endpoint);
+          await sub.unsubscribe();
+        }
+        setStatus("off");
+      } catch {
+        setMessage({ ok: false, text: "Bildirimler kapatılamadı, tekrar dene." });
       }
-      setStatus("off");
     });
   }
 

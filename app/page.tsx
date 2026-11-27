@@ -25,10 +25,12 @@ import { createClient } from "@/lib/supabase/server";
 import { closesIn } from "@/lib/leagues";
 import {
   greetingFor,
+  localDateOf,
   planLimit,
   todayIn,
   weekDates,
   weekDoneCount,
+  weekGoalFor,
   weekStartOf,
   yesterdayOf,
   type Chain,
@@ -48,13 +50,13 @@ export default function Home() {
 }
 
 async function Dashboard() {
-  const { profile } = await requireProfile();
   const supabase = await createClient();
 
-  // Tüm aktif zincirleri tek çağrıda hesaplar: kaçırılan günleri joker hakkıyla
-  // kapatır ya da zinciri sıfırlar.
-  const { data } = await supabase.rpc("settle_my_chains");
-  const chains: Chain[] = data ?? [];
+  // Tüm aktif zincirleri tek çağrıda hesaplar: kaçırılan günleri joker hakkıyla kapatır ya da
+  // zinciri sıfırlar. Profil sorgusunu beklemeden başlar (Supabase sorguları tembeldir;
+  // Promise.resolve isteği hemen gönderir). Giriş yoksa auth.uid() boş olur, hiçbir şey yazmaz.
+  const settled = Promise.resolve(supabase.rpc("settle_my_chains"));
+  const { profile } = await requireProfile();
 
   const today = todayIn(profile.timezone);
   const yesterday = yesterdayOf(today);
@@ -62,6 +64,7 @@ async function Dashboard() {
 
   const weekStart = weekStartOf(today);
   const [
+    { data },
     { data: weekCheckIns },
     { data: standings },
     { data: badges },
@@ -69,40 +72,52 @@ async function Dashboard() {
     { data: friendsToday },
     { data: groupsToday },
   ] = await Promise.all([
-    supabase
-      .from("check_ins")
-      .select("chain_id, day, is_joker")
-      .eq("user_id", profile.id)
-      .gte("day", weekStart),
+    settled,
+    // Joker satırlarını settle yazar; bu haftanın kayıtları onu beklemeli. Diğerleri beklemez.
+    settled.then(() =>
+      supabase
+        .from("check_ins")
+        .select("chain_id, day, is_joker")
+        .eq("user_id", profile.id)
+        .gte("day", weekStart),
+    ),
     supabase.rpc("league_standings"),
     supabase.rpc("my_badges"),
     supabase.rpc("friends_leaderboard", { p_from: weekStart }),
     supabase.rpc("friends_today"),
     supabase.rpc("my_groups_today"),
   ]);
+  const chains: Chain[] = data ?? [];
+  const checkIns = weekCheckIns ?? [];
   const myLeague = (standings ?? []).find((row) => row.lg_is_me);
   const newBadgeKeys = (badges ?? []).filter((b) => b.bd_is_new).map((b) => b.bd_badge);
 
   const jokersUsed = new Map<string, number>();
   const jokerYesterday = new Set<string>();
-  for (const j of (weekCheckIns ?? []).filter((c) => c.is_joker)) {
+  for (const j of checkIns.filter((c) => c.is_joker)) {
     jokersUsed.set(j.chain_id, (jokersUsed.get(j.chain_id) ?? 0) + 1);
     if (j.day === yesterday) jokerYesterday.add(j.chain_id);
   }
 
   // Haftalık şerit: o gün var olan zincirlerin hepsi tamamsa dolu, bir kısmı tamamsa yarım.
+  // Sadece aktif zincirler sayılır (arşivlenen/silinen zincirin halkası "tamam"ı şişirmesin);
+  // zincirin açıldığı gün UTC'ye göre değil kullanıcının yerel tarihine göre alınır.
+  const activeIds = new Set(chains.map((c) => c.id));
+  const createdOn = new Map(chains.map((c) => [c.id, localDateOf(c.created_at, profile.timezone)]));
   const weekDays = weekDates(weekStart).map((day) => {
     let state: DayState;
     if (day > today) {
       state = "future";
     } else {
       const doneChains = new Set(
-        (weekCheckIns ?? []).filter((c) => c.day === day && !c.is_joker).map((c) => c.chain_id),
+        checkIns
+          .filter((c) => c.day === day && !c.is_joker && activeIds.has(c.chain_id))
+          .map((c) => c.chain_id),
       );
       // Haftalık hedefli zincir, o gün yapıldıysa sayılır; yapılmayan gün eksik sayılmaz.
       const eligible = chains.filter(
         (c) =>
-          c.created_at.slice(0, 10) <= day &&
+          (createdOn.get(c.id) ?? today) <= day &&
           (c.goal_per_week === null || doneChains.has(c.id)),
       ).length;
       const done = doneChains.size;
@@ -115,13 +130,14 @@ async function Dashboard() {
     (chain) =>
       chain.last_day !== null && chain.last_day >= today && chain.current_length > 0,
   );
+  const weekDone = chains.map((chain) => weekDoneCount(checkIns, chain.id));
+  // İlk (kısmi) haftada hedef kalan gün sayısını aşamaz; veritabanıyla aynı hesap.
+  const weekGoals = chains.map((chain) => weekGoalFor(chain, today));
   // Haftalık hedefi tamamlanmış zincir, bugün yapılmasa da özette tamam sayılır.
-  const doneCount = chains.filter(
-    (chain, i) =>
-      doneFlags[i] ||
-      (chain.goal_per_week !== null &&
-        weekDoneCount(weekCheckIns ?? [], chain.id) >= chain.goal_per_week),
-  ).length;
+  const doneCount = chains.filter((_, i) => {
+    const goal = weekGoals[i];
+    return doneFlags[i] || (goal !== null && weekDone[i] >= goal);
+  }).length;
   const rank = rankFor(profile.active_days);
   // Yeni rütbe kutlaması; yeni rozet penceresiyle çakışmasın diye o açıkken ertelenir.
   const rankUp = rank.current.index > profile.rank_seen && newBadgeKeys.length === 0;
@@ -240,7 +256,8 @@ async function Dashboard() {
                 doneToday={doneFlags[i]}
                 jokersUsed={jokersUsed.get(chain.id) ?? 0}
                 jokerUsedYesterday={jokerYesterday.has(chain.id)}
-                weekDone={weekDoneCount(weekCheckIns ?? [], chain.id)}
+                weekDone={weekDone[i]}
+                weekGoal={weekGoals[i]}
               />
             ))}
           </div>

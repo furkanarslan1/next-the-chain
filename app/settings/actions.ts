@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getUser } from "@/lib/auth";
+import { getUser, getUserId } from "@/lib/auth";
 import { sendPush } from "@/lib/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -18,7 +18,7 @@ const subscriptionSchema = z.object({
 export async function savePushSubscription(
   raw: unknown,
 ): Promise<SettingsResult> {
-  if (!(await getUser())) redirect("/login");
+  if (!(await getUserId())) redirect("/login");
   const parsed = subscriptionSchema.safeParse(raw);
   if (!parsed.success) return { ok: false, error: "Geçersiz abonelik." };
 
@@ -35,7 +35,7 @@ export async function savePushSubscription(
 export async function removePushSubscription(
   endpoint: string,
 ): Promise<SettingsResult> {
-  if (!(await getUser())) redirect("/login");
+  if (!(await getUserId())) redirect("/login");
   const supabase = await createClient();
   const { error } = await supabase
     .from("push_subscriptions")
@@ -58,8 +58,8 @@ const prefsSchema = z
 
 // Bildirim türleri ve hatırlatma saati (hepsi isteğe bağlı, gönderilen alanlar güncellenir).
 export async function updateNotificationPrefs(input: unknown): Promise<SettingsResult> {
-  const user = await getUser();
-  if (!user) redirect("/login");
+  const userId = await getUserId();
+  if (!userId) redirect("/login");
   const parsed = prefsSchema.safeParse(input);
   if (!parsed.success || Object.keys(parsed.data).length === 0) {
     return { ok: false, error: "Geçersiz ayar." };
@@ -69,7 +69,7 @@ export async function updateNotificationPrefs(input: unknown): Promise<SettingsR
   const { error } = await supabase
     .from("profiles")
     .update(parsed.data)
-    .eq("id", user.id);
+    .eq("id", userId);
   if (error) return { ok: false, error: "Kaydedilemedi, tekrar dene." };
   revalidatePath("/settings");
   return { ok: true };
@@ -77,7 +77,7 @@ export async function updateNotificationPrefs(input: unknown): Promise<SettingsR
 
 // Kendi cihazlarına deneme bildirimi gönderir.
 export async function sendTestNotification(): Promise<SettingsResult> {
-  if (!(await getUser())) redirect("/login");
+  if (!(await getUserId())) redirect("/login");
 
   const supabase = await createClient();
   const { data: subs } = await supabase

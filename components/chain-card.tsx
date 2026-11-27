@@ -36,6 +36,8 @@ type Props = {
   jokerUsedYesterday: boolean;
   // Bu hafta tamamlanan gün sayısı (haftalık hedefli zincirler için).
   weekDone: number;
+  // Bu haftanın gerçek hedefi: ilk (kısmi) haftada kalan günle sınırlı. Günlük zincirde null.
+  weekGoal: number | null;
 };
 
 export function ChainCard({
@@ -44,6 +46,7 @@ export function ChainCard({
   jokersUsed,
   jokerUsedYesterday,
   weekDone,
+  weekGoal,
 }: Props) {
   const [pending, startTransition] = useTransition();
   const [celebrate, setCelebrate] = useState(false);
@@ -176,7 +179,7 @@ export function ChainCard({
 
       {goal ? (
         <div className="mt-3 text-xs text-muted-foreground">
-          <WeekGoalStatus color={color} goal={goal} done={weekDone} />
+          <WeekGoalStatus color={color} goal={weekGoal ?? goal} partial={(weekGoal ?? goal) < goal} done={weekDone} />
         </div>
       ) : (
         <div data-tour="joker" className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -313,10 +316,13 @@ function JokerStatus({
 function WeekGoalStatus({
   color,
   goal,
+  partial,
   done,
 }: {
   color: string;
   goal: number;
+  // İlk (kısmi) hafta: hedef, kalan gün sayısına indirildi.
+  partial: boolean;
   done: number;
 }) {
   const reached = done >= goal;
@@ -337,7 +343,7 @@ function WeekGoalStatus({
         ))}
       </span>
       <span className="tabular-nums">
-        {Math.min(done, goal)}/{goal} gün{reached ? ", hedef tamam" : ""}
+        {Math.min(done, goal)}/{goal} gün{reached ? ", hedef tamam" : partial ? " (ilk hafta)" : ""}
       </span>
     </span>
   );

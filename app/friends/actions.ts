@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getUser } from "@/lib/auth";
+import { getUserId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 export type FriendResult = { ok: true } | { ok: false; error: string };
@@ -16,7 +16,7 @@ const SEND_ERRORS: Record<string, string> = {
 };
 
 export async function sendFriendRequest(userId: string): Promise<FriendResult> {
-  if (!(await getUser())) return { ok: false, error: "Oturum süresi doldu." };
+  if (!(await getUserId())) return { ok: false, error: "Oturum süresi doldu." };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("send_friend_request", {
@@ -54,28 +54,28 @@ export async function removeFriendship(id: number): Promise<FriendResult> {
 }
 
 export async function setDiscoverable(value: boolean): Promise<FriendResult> {
-  const user = await getUser();
-  if (!user) return { ok: false, error: "Oturum süresi doldu." };
+  const userId = await getUserId();
+  if (!userId) return { ok: false, error: "Oturum süresi doldu." };
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
     .update({ discoverable: value })
-    .eq("id", user.id);
+    .eq("id", userId);
   if (error) return { ok: false, error: "Kaydedilemedi, tekrar dene." };
   revalidatePath("/friends");
   return { ok: true };
 }
 
 export async function setShareToday(value: boolean): Promise<FriendResult> {
-  const user = await getUser();
-  if (!user) return { ok: false, error: "Oturum süresi doldu." };
+  const userId = await getUserId();
+  if (!userId) return { ok: false, error: "Oturum süresi doldu." };
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
     .update({ share_today: value })
-    .eq("id", user.id);
+    .eq("id", userId);
   if (error) return { ok: false, error: "Kaydedilemedi, tekrar dene." };
   revalidatePath("/friends");
   revalidatePath("/");

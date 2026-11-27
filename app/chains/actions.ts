@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { getUser } from "@/lib/auth";
+import { getUserId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { personalChainSchema } from "@/lib/validations/chain";
 
@@ -13,8 +13,8 @@ export async function createChain(
   _prev: ChainFormState,
   formData: FormData,
 ): Promise<ChainFormState> {
-  const user = await getUser();
-  if (!user) redirect("/login");
+  const userId = await getUserId();
+  if (!userId) redirect("/login");
 
   const parsed = personalChainSchema.safeParse({
     title: formData.get("title"),
@@ -34,7 +34,7 @@ export async function createChain(
     title,
     kind,
     color,
-    owner_id: user.id,
+    owner_id: userId,
     // Haftalık hedefli zincirde joker yoktur (veritabanı da 0'a sabitler).
     weekly_jokers: weekly ? 0 : jokers,
     goal_per_week: weekly ? goal : null,
@@ -124,10 +124,15 @@ export async function updateTimezone(timeZone: string) {
   } catch {
     return;
   }
-  const user = await getUser();
-  if (!user) return;
+  const userId = await getUserId();
+  if (!userId) return;
   const supabase = await createClient();
-  await supabase.from("profiles").update({ timezone: timeZone }).eq("id", user.id);
+  const { error } = await supabase
+    .from("profiles")
+    .update({ timezone: timeZone })
+    .eq("id", userId);
+  // 24 saat kuralıyla reddedildiyse hiçbir şey değişmedi; ana sayfayı boşuna yeniden çekme.
+  if (error) return;
   revalidatePath("/");
 }
 

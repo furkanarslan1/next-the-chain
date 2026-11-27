@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { getUser } from "@/lib/auth";
+import { getUserId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 
 export type ReportResult = { ok: true } | { ok: false; error: string };
@@ -13,7 +13,7 @@ const schema = z.object({
 });
 
 export async function reportUser(input: unknown): Promise<ReportResult> {
-  if (!(await getUser())) return { ok: false, error: "Oturum süresi doldu." };
+  if (!(await getUserId())) return { ok: false, error: "Oturum süresi doldu." };
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Geçersiz bildirim." };
 

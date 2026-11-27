@@ -38,11 +38,11 @@ async function LeagueContent() {
   const { profile } = await requireProfile();
   const supabase = await createClient();
 
-  // Kendi zincirlerimi güncelle ki puanım doğru çıksın.
-  await supabase.rpc("settle_my_chains");
-
+  // Kendi zincirlerimi güncelle ki puanım doğru çıksın (sıralama bunu bekler, geçmiş beklemez).
   const [standings, history] = await Promise.all([
-    supabase.rpc("league_standings"),
+    Promise.resolve(supabase.rpc("settle_my_chains")).then(() =>
+      supabase.rpc("league_standings"),
+    ),
     supabase.rpc("my_league_history"),
   ]);
   const rows = standings.data ?? [];

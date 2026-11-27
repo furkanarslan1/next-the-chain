@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { z } from "zod";
-import { getUser } from "@/lib/auth";
+import { getUserId } from "@/lib/auth";
 import { BADGE_KEYS, badgeByKey } from "@/lib/badges";
 import { todayIn, weekStartOf } from "@/lib/chains";
 import { weekRangeLabel, weeklySummary } from "@/lib/profile-stats";
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   );
   if (!parsed.success) return status(400, "invalid_request");
 
-  if (!(await getUser())) return status(401, "unauthorized");
+  if (!(await getUserId())) return status(401, "unauthorized");
   const supabase = await createClient();
   const options = { ...CARD_SIZE, headers: HEADERS };
 

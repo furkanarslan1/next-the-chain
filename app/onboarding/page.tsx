@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { getUser } from "@/lib/auth";
+import { getUserId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { UsernameForm } from "@/components/username-form";
 
@@ -23,14 +23,14 @@ export default function OnboardingPage() {
 }
 
 async function OnboardingGate() {
-  const user = await getUser();
-  if (!user) redirect("/login");
+  const userId = await getUserId();
+  if (!userId) redirect("/login");
 
   const supabase = await createClient();
   const { data } = await supabase
     .from("profiles")
     .select("username")
-    .eq("id", user.id)
+    .eq("id", userId)
     .single();
   if (data?.username) redirect("/");
 

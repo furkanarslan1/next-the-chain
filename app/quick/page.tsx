@@ -5,7 +5,7 @@ import { BottomNav } from "@/components/bottom-nav";
 import { QuickCheckin, type QuickChain } from "@/components/quick-checkin";
 import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { todayIn, weekDoneCount, weekStartOf, type Chain } from "@/lib/chains";
+import { todayIn, weekDoneCount, weekGoalFor, weekStartOf, type Chain } from "@/lib/chains";
 
 export const metadata = { title: "Hızlı tamamla" };
 
@@ -24,30 +24,39 @@ export default function QuickPage() {
 }
 
 async function QuickList() {
-  const { profile } = await requireProfile();
   const supabase = await createClient();
-
-  // Kaçırılan günleri (joker / kırılma) işleyip güncel zincirleri alır.
-  const { data } = await supabase.rpc("settle_my_chains");
-  const chains: Chain[] = data ?? [];
+  // Kaçırılan günleri (joker / kırılma) işleyip güncel zincirleri alır; profili beklemeden başlar.
+  const settled = Promise.resolve(supabase.rpc("settle_my_chains"));
+  const { profile } = await requireProfile();
   const today = todayIn(profile.timezone);
 
-  const { data: weekCheckIns } = await supabase
-    .from("check_ins")
-    .select("chain_id, day, is_joker")
-    .eq("user_id", profile.id)
-    .gte("day", weekStartOf(today));
+  // Haftalık ilerleme sadece tamamlanan (joker olmayan) günleri sayar; settle'ın yazdığı
+  // joker satırlarına bağlı değil, o yüzden paralel çalışır.
+  const [{ data }, { data: weekCheckIns }] = await Promise.all([
+    settled,
+    supabase
+      .from("check_ins")
+      .select("chain_id, day, is_joker")
+      .eq("user_id", profile.id)
+      .eq("is_joker", false)
+      .gte("day", weekStartOf(today)),
+  ]);
+  const chains: Chain[] = data ?? [];
 
-  const items: QuickChain[] = chains.map((chain) => ({
-    id: chain.id,
-    title: chain.title,
-    color: chain.color,
-    kind: chain.kind,
-    done: chain.current_length > 0 && chain.last_day !== null && chain.last_day >= today,
-    progress: chain.goal_per_week
-      ? `${Math.min(weekDoneCount(weekCheckIns ?? [], chain.id), chain.goal_per_week)}/${chain.goal_per_week} gün`
-      : null,
-  }));
+  const items: QuickChain[] = chains.map((chain) => {
+    const goal = weekGoalFor(chain, today);
+    return {
+      id: chain.id,
+      title: chain.title,
+      color: chain.color,
+      kind: chain.kind,
+      done: chain.current_length > 0 && chain.last_day !== null && chain.last_day >= today,
+      progress:
+        goal !== null
+          ? `${Math.min(weekDoneCount(weekCheckIns ?? [], chain.id), goal)}/${goal} gün`
+          : null,
+    };
+  });
 
   if (items.length === 0) {
     return (

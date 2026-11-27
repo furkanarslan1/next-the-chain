@@ -38,11 +38,8 @@ async function ProfileContent() {
 
   const [heat, chains, badges] = await Promise.all([
     supabase.rpc("my_heatmap", { p_days: 120 }),
-    supabase
-      .from("chains")
-      .select("best_length")
-      .eq("owner_id", profile.id)
-      .is("archived_at", null),
+    // Arşivdekiler de: en uzun seri (rozetlerle aynı) tüm zincirlerden, sayı sadece aktiflerden.
+    supabase.from("chains").select("best_length, archived_at").eq("owner_id", profile.id),
     supabase.rpc("my_badges"),
   ]);
 
@@ -51,7 +48,9 @@ async function ProfileContent() {
   const weeks = buildHeatmap(rows, today, 16);
   const summary = weeklySummary(rows, today);
   const todayIndex = weekDates(weekStartOf(today)).indexOf(today);
-  const bestStreak = Math.max(0, ...(chains.data ?? []).map((c) => c.best_length));
+  const allChains = chains.data ?? [];
+  const bestStreak = Math.max(0, ...allChains.map((c) => c.best_length));
+  const activeChains = allChains.filter((c) => c.archived_at === null).length;
   const earned = new Set((badges.data ?? []).map((b) => b.bd_badge));
   const league = tierInfo(profile.league_tier);
 
@@ -88,7 +87,7 @@ async function ProfileContent() {
         <Stat label="Aktif gün" value={profile.active_days} />
         <Stat label="Toplam halka" value={profile.total_completed} />
         <Stat label="En uzun seri" value={bestStreak} />
-        <Stat label="Zincir" value={(chains.data ?? []).length} />
+        <Stat label="Zincir" value={activeChains} />
         <Stat label="Rozet" value={`${earned.size}/${BADGES.length}`} />
         <Stat label="Lig" value={league.name} color={league.color} />
       </dl>

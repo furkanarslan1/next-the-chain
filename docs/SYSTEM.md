@@ -339,7 +339,9 @@ Detaylı kurulum: `NOTIFICATIONS.md`.
 - Kullanıcı sadece kendi zincirini okur/yazar. Başkasının zincirini ancak arkadaşsa **ve** `visibility = 'friends'` ise okur.
 - **İstemcinin güncelleyebildiği profil sütunları:** `username`, `display_name`, `avatar_url`, `timezone`,
   `discoverable`, `reminders_enabled`, `reminder_hour` (+ lig için `league_visible`). `plan` ve sayaçlar yok.
-- Oturum: sayfa okumalarında `getClaims` (JWT yerelde doğrulanır), veri yazan işlemlerde `getUser`.
+- Oturum: sayfa okumaları ve kullanıcı token'ıyla çalışan yazmalar `getUserId()` (`getClaims`, JWT yerelde doğrulanır, ağ turu yok)
+  kullanır; yetkiyi zaten veritabanı (RLS / `auth.uid()`) zorlar. **RLS'i aşan** (service role) işlemler (hesap silme) `getUser()` ile
+  Auth sunucusuna sorar.
   `proxy.ts` sadece **iyimser** yönlendirmedir; asıl doğrulama sunucuda.
 - **Kullanıcı adı:** 3-20 karakter, küçük harf/rakam/`_`, eşsiz. Ayrıca **yasaklı kelime** kontrolünden geçer
   (veritabanı tetikleyicisi, sadece ad değiştiğinde çalışır): ad küçük harfe çevrilir, Türkçe karakterler ve
@@ -363,7 +365,7 @@ Next.js Server Actions sadece web içindir.
 ### Testler ve CI
 Komutlar: `pnpm typecheck` · `pnpm lint` · `pnpm test` (birim) · `pnpm test:db` (veritabanı) · `pnpm build`.
 
-- **Birim testler** (`tests/unit/`, Vitest, 68 test): tarih yardımcıları, spiral yerleşimi (sığma ve ortalama), form doğrulamaları,
+- **Birim testler** (`tests/unit/`, Vitest, 78 test): tarih yardımcıları, spiral yerleşimi (sığma ve ortalama), form doğrulamaları,
   lig yardımcıları, bildirim metinleri. **Kayma bekçileri** kod ile SQL'in ayrışmasını yakalar: rozet listesi
   (`lib/badges.ts` ↔ `user_badges` kısıtı ve `sync_badges`), plan limitleri (`PLAN_LIMITS` ↔ `plan_chain_limit()`), tur hedefleri
   (`steps.ts` ↔ bileşenlerdeki `data-tour`). Yeni rozet, plan ya da tur adımı eklerken bu testler hangi dosyaların birlikte
@@ -392,6 +394,10 @@ Komutlar: `pnpm typecheck` · `pnpm lint` · `pnpm test` (birim) · `pnpm test:d
   `markBadgesSeen` de bunu çağırır. **Yeni bir yazma eylemi eklerken mutlaka `revalidatePath` çağır**, yoksa ekran
   60 sn bayat kalabilir.
 - **İskelet ekranlar:** `components/skeletons.tsx` (ana sayfa ve liste iskeleti), her sayfanın `Suspense` yedeğidir.
+- **Paralel sorgular:** Ana sayfa ve Hızlı tamamla'da `settle_my_chains` profil sorgusunu beklemeden başlar; ana sayfada ona bağlı
+  olmayan RPC'ler (lig, rozet, arkadaşlar, gruplar) onu da beklemez. Sadece bu haftanın kayıtları (settle'ın yazdığı joker satırları
+  için) settle'dan sonra okunur. Supabase sorguları tembeldir: erken başlatmak için `Promise.resolve(...)` ile sarılır.
+- **Uzun `.in()` listeleri** (cron) parçalara bölünür; yüzlerce UUID GET adresini sunucu sınırının üstüne çıkarır.
 - **Veritabanı seyreltme:** lig sıralaması grup başına 6 saatte bir, rozet kontrolü 30 dakikada bir hesaplanır.
   Kullanıcıya özel veri sunucuda ortak önbelleğe konmaz (güvenlik); ortak veri (lig) veritabanında paylaşılır.
 

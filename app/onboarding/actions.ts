@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getUser } from "@/lib/auth";
+import { getUserId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { usernameSchema } from "@/lib/validations/username";
 
@@ -11,8 +11,8 @@ export async function saveUsername(
   _prev: OnboardingState,
   formData: FormData,
 ): Promise<OnboardingState> {
-  const user = await getUser();
-  if (!user) redirect("/login");
+  const userId = await getUserId();
+  if (!userId) redirect("/login");
 
   const raw = String(formData.get("username") ?? "");
   const parsed = usernameSchema.safeParse(raw);
@@ -24,7 +24,7 @@ export async function saveUsername(
   const { error } = await supabase
     .from("profiles")
     .update({ username: parsed.data })
-    .eq("id", user.id);
+    .eq("id", userId);
 
   if (error) {
     // 23505: unique_violation

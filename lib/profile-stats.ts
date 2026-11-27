@@ -19,6 +19,20 @@ function addDays(day: string, delta: number) {
   return d.toISOString().slice(0, 10);
 }
 
+// Gün -> satır. my_heatmap aynı gün için birden fazla satır döndürebilir (bir zincirin günü
+// sıkıştırılmış aylık özetten, diğerininki günlük kayıttan gelirse); bunlar toplanır.
+export function rowsByDay(rows: HeatRow[]) {
+  const byDay = new Map<string, HeatRow>();
+  for (const r of rows) {
+    const prev = byDay.get(r.hm_day);
+    byDay.set(
+      r.hm_day,
+      prev ? { hm_day: r.hm_day, hm_done: prev.hm_done + r.hm_done, hm_joker: prev.hm_joker + r.hm_joker } : r,
+    );
+  }
+  return byDay;
+}
+
 export function levelFor(done: number): HeatCell["level"] {
   if (done <= 0) return 0;
   return Math.min(done, 4) as HeatCell["level"];
@@ -26,7 +40,7 @@ export function levelFor(done: number): HeatCell["level"] {
 
 // Son `weeks` haftayı sütun sütun (Pazartesi başlangıçlı) döndürür; en sağ sütun bu hafta.
 export function buildHeatmap(rows: HeatRow[], today: string, weeks = 16): HeatCell[][] {
-  const byDay = new Map(rows.map((r) => [r.hm_day, r]));
+  const byDay = rowsByDay(rows);
   const thisWeek = weekStartOf(today);
   const start = addDays(thisWeek, -(weeks - 1) * 7);
 
@@ -60,7 +74,7 @@ export type WeeklySummary = {
 };
 
 export function weeklySummary(rows: HeatRow[], today: string): WeeklySummary {
-  const byDay = new Map(rows.map((r) => [r.hm_day, r]));
+  const byDay = rowsByDay(rows);
   const thisWeek = weekDates(weekStartOf(today));
   const lastWeek = weekDates(addDays(weekStartOf(today), -7));
 

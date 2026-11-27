@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { getUser } from "@/lib/auth";
+import { getUserId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { groupChainSchema } from "@/lib/validations/chain";
 
@@ -33,7 +33,7 @@ export async function createGroup(
   _prev: GroupFormState,
   formData: FormData,
 ): Promise<GroupFormState> {
-  if (!(await getUser())) redirect("/login");
+  if (!(await getUserId())) redirect("/login");
 
   const parsed = groupChainSchema.safeParse({
     title: formData.get("title"),

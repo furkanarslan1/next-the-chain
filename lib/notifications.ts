@@ -1,19 +1,28 @@
 import "server-only";
 import { sendPush, type PushPayload } from "@/lib/push";
+import { chunk } from "@/lib/utils";
 import type { createAdminClient } from "@/lib/supabase/admin";
 
 type Admin = ReturnType<typeof createAdminClient>;
 export type SubRow = { user_id: string; endpoint: string; p256dh: string; auth: string };
 
+// .in() filtresi GET adresine yazılır; yüzlerce UUID adresi sunucu sınırının üstüne çıkarır
+// (414). Bu yüzden listeler parça parça (paralel) sorgulanır.
+const IN_CHUNK = 100;
+
 export async function loadSubscriptions(admin: Admin, userIds: string[]) {
   const byUser = new Map<string, SubRow[]>();
   if (userIds.length === 0) return byUser;
 
-  const { data } = await admin
-    .from("push_subscriptions")
-    .select("user_id, endpoint, p256dh, auth")
-    .in("user_id", userIds);
-  for (const sub of data ?? []) {
+  const results = await Promise.all(
+    chunk(userIds, IN_CHUNK).map((ids) =>
+      admin
+        .from("push_subscriptions")
+        .select("user_id, endpoint, p256dh, auth")
+        .in("user_id", ids),
+    ),
+  );
+  for (const sub of results.flatMap((r) => r.data ?? [])) {
     byUser.set(sub.user_id, [...(byUser.get(sub.user_id) ?? []), sub]);
   }
   return byUser;
